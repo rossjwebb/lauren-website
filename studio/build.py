@@ -65,6 +65,7 @@ def page(path, title, description, image, body, kind, active='', index=True, sch
     url = ORIGIN + path
     bg = '#171716' if kind=='detail' else '#faf8f4'
     meta = '' if index else '<meta name="robots" content="noindex">'
+    canonical = '' if kind=='missing' else f'<link rel="canonical" href="{url}">'
     data = '' if not schema else '<script type="application/ld+json">'+json.dumps(schema,ensure_ascii=False).replace('<','\\u003c')+'</script>'
     markup = f"""<!doctype html>
 <html lang="en-GB">
@@ -74,7 +75,7 @@ def page(path, title, description, image, body, kind, active='', index=True, sch
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{esc(title)}</title>
   <meta name="description" content="{esc(description)}">
-  {meta}<link rel="canonical" href="{url}">
+  {meta}{canonical}
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -234,7 +235,14 @@ def enquiry():
     </div>"""
 
 opening_desc = 'Explore paintings and sculpture by London artist Lauren Super. View individual works, enquire about a piece or request a studio visit.'
-page('/', 'Lauren Super — Paintings and Sculpture', opening_desc, 'og-home.jpg', opening(), 'home')
+artist_ref = {'@type':'Person','@id':ORIGIN+'/artist/#lauren-super','name':'Lauren Super','url':ORIGIN+'/artist/'}
+person = dict(artist_ref, **{'@context':'https://schema.org','jobTitle':'Artist',
+          'description':'London-based artist working in oil, limestone, ceramic, glass and resin.',
+          'image':ORIGIN+'/golden-child-lauren.jpg',
+          'address':{'@type':'PostalAddress','addressLocality':'London','addressCountry':'GB'}})
+website = {'@context':'https://schema.org','@type':'WebSite','name':'Lauren Super','url':ORIGIN+'/',
+           'inLanguage':'en-GB','author':artist_ref,'publisher':artist_ref}
+page('/', 'Lauren Super — Paintings and Sculpture', opening_desc, 'og-home.jpg', opening(), 'home', schema=website)
 for slug, records in galleries.items():
     desc = 'Oil paintings by Lauren Super, from Cape Town sunsets to botanical studies and large-scale camouflage.' if slug=='paintings' else 'Limestone, ceramic, glass and resin sculptures by Lauren Super. Explore the works in photographs, film and 3D.'
     page(f'/{slug}/',slug.capitalize()+' — Lauren Super',desc,'og-'+slug+'.jpg',gallery(slug,records),'listing',slug)
@@ -242,10 +250,10 @@ for slug, records in galleries.items():
         path = '/works/'+w.slug+'/'
         image = 'gallery/'+w.slug+'.webp' if w.film else w.views[0][0]+'.jpg'
         schema = {'@context':'https://schema.org','@type':'VisualArtwork','name':w.title,
-                  'creator':{'@type':'Person','name':'Lauren Super','url':ORIGIN+'/artist/'},
+                  'creator':artist_ref,
                   'artMedium':w.medium,'image':ORIGIN+'/'+image,'url':ORIGIN+path,'description':w.text}
         page(path, w.title+' — Lauren Super',w.medium+'. '+w.text,image,detail(w,slug,records),'detail',schema=schema)
-page('/artist/', 'Artist — Lauren Super',opening_desc,'golden-child-lauren.jpg',artist(),'artist','artist')
+page('/artist/', 'Artist — Lauren Super','Lauren Super is a London-based artist working in oil, limestone, ceramic, glass and resin. Studio visits by appointment.','golden-child-lauren.jpg',artist(),'artist','artist',schema=person)
 page('/enquire/', 'Enquire — Lauren Super','Ask about a work or request a studio visit with Lauren Super.','og-home.jpg',enquiry(),'enquire','enquire')
 page('/404.html','Page not found — Lauren Super','Return to the gallery.','og-home.jpg',
      '<section class="lost"><h1>Page not found</h1>'+link('/','Explore the work')+'</section>','missing',index=False)
